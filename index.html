@@ -398,7 +398,9 @@
        rawAtoms = await fetchGlobalCandles(ticker, atomInt, days);
         } else {
           daily = await fetchMoexCandles(ticker, market, 24, 220);
-          rawAtoms = await fetchMoexCandles(ticker, market, 1, days);
+                  const moexInt = days <= 30 ? 1 : (days <= 180 ? 10 : 60);
+        rawAtoms = await fetchMoexCandles(ticker, market, moexInt, days);
+
         }
 
         if (!rawAtoms || rawAtoms.length < 10) {
