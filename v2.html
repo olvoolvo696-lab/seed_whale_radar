@@ -580,7 +580,7 @@
       }
 
       document.getElementById('hud-cap').textContent = `EMA-34 (${Math.round(colCaps[nCols - 1]).toLocaleString('ru-RU')})`;
-      gridData = { gLo, nRows, nCols, gravGrid, colCaps };
+      gridData = { gLo, nRows, nCols, gravGrid, colCaps, activeStep };
 
 
       if (shouldFit) {
@@ -605,7 +605,7 @@
       if (!gridData || tfBars.length === 0) return;
 
       const seaRatio = Number(document.getElementById('sea-in').value) / 100.0;
-      const { gLo, nRows, nCols, gravGrid, colCaps } = gridData;
+      const { gLo, nRows, nCols, gravGrid, colCaps, activeStep } = gridData;
       const ts = chart.timeScale();
       const pocPoints = [];
       const peakBricks = [];
