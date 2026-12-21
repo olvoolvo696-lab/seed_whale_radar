@@ -500,11 +500,37 @@
         }
       }
 
-      nonZero.sort((a, b) => a - b);
-      const p92 = nonZero.length > 2 ? nonZero[Math.floor(nonZero.length * 0.92)] : 1;
-      document.getElementById('hud-cap').textContent = Math.round(p92).toLocaleString('ru-RU');
+            // 1. Находим пиковую плотность каждого столбца
+      const colPeaks = new Float64Array(nCols);
+      const validPeaks = [];
+      for (let c = 0; c < nCols; c++) {
+        let pk = 0;
+        for (let r = 0; r < nRows; r++) {
+          if (gravGrid[c][r] > pk) pk = gravGrid[c][r];
+        }
+        colPeaks[c] = pk;
+        if (pk > 0) validPeaks.push(pk);
+      }
 
-      gridData = { gLo, nRows, nCols, gravGrid, p92: Math.max(p92, 1e-9) };
+      // 2. Безопасный старт EMA по медиане первых 18 активных баров
+      const initSlice = validPeaks.slice(0, Math.min(18, validPeaks.length)).sort((a, b) => a - b);
+      let emaBase = initSlice.length > 0 ? initSlice[Math.floor(initSlice.length * 0.5)] : 1;
+      const alpha = 2.0 / (34 + 1);
+      const colCaps = new Float64Array(nCols);
+
+      // 3. Потоковая EMA 34 с защитой от аномальных выбросов (барьер 2.8x)
+      for (let c = 0; c < nCols; c++) {
+        const pk = colPeaks[c];
+        if (pk > 0) {
+          const clamped = Math.min(pk, emaBase * 2.8);
+          emaBase = alpha * clamped + (1.0 - alpha) * emaBase;
+        }
+        colCaps[c] = Math.max(emaBase * 1.45, 1e-9);
+      }
+
+      document.getElementById('hud-cap').textContent = `EMA-34 (${Math.round(colCaps[nCols - 1]).toLocaleString('ru-RU')})`;
+      gridData = { gLo, nRows, nCols, gravGrid, colCaps };
+
 
       if (shouldFit) {
         fitView();
@@ -525,7 +551,7 @@
       if (!gridData || tfBars.length === 0) return;
 
       const seaRatio = Number(document.getElementById('sea-in').value) / 100.0;
-      const { gLo, nRows, nCols, gravGrid, p92 } = gridData;
+      const { gLo, nRows, nCols, gravGrid, colCaps } = gridData;
       const ts = chart.timeScale();
       const pocPoints = [];
       const coreBricks = [];
@@ -544,7 +570,7 @@
         for (let r = 0; r < nRows; r++) {
           const v = gravGrid[c][r];
           if (v <= 0) continue;
-          const norm = Math.min(1.0, v / p92);
+                  const norm = Math.min(1.0, v / colCaps[c]);
           if (norm < seaRatio) continue;
 
           if (v > bestVal) {
