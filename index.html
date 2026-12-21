@@ -39,7 +39,41 @@
 <div class="toolbar">
   <div class="ctrl-group">
     <label>Тикер MOEX:</label>
-    <input type="text" id="ticker-in" value="USDRUBF" style="width:85px; text-transform:uppercase;">
+    <input type="text" id="ticker-in" list="moex-presets" value="USDRUBF" style="width:110px; text-transform:uppercase;" onchange="autoSelectMarket(this)">
+    <datalist id="moex-presets">
+      <option value="USDRUBF">USDRUBF — Вечный USD/RUB (FORTS)</option>
+      <option value="CNYRUBF">CNYRUBF — Вечный CNY/RUB (FORTS)</option>
+      <option value="EURRUBF">EURRUBF — Вечный EUR/RUB (FORTS)</option>
+      <option value="IMOEXF">IMOEXF — Вечный Индекс Мосбиржи (FORTS)</option>
+      <option value="GLDRUBF">GLDRUBF — Вечный Золото/RUB (FORTS)</option>
+      <option value="SiH7">SiH7 — Фьючерс USD/RUB (FORTS)</option>
+      <option value="CRH7">CRH7 — Фьючерс CNY/RUB (FORTS)</option>
+      <option value="BRF7">BRF7 — Фьючерс Нефть Brent (FORTS)</option>
+      <option value="NGF7">NGF7 — Фьючерс Природный газ (FORTS)</option>
+      <option value="SBER">SBER — Сбербанк (TQBR Акции)</option>
+      <option value="GAZP">GAZP — Газпром (TQBR Акции)</option>
+      <option value="LKOH">LKOH — Лукойл (TQBR Акции)</option>
+      <option value="YDEX">YDEX — Яндекс (TQBR Акции)</option>
+      <option value="T">T — Т-Технологии (TQBR Акции)</option>
+      <option value="NVTK">NVTK — Новатэк (TQBR Акции)</option>
+      <option value="CNYRUB_TOM">CNYRUB_TOM — Юань/Рубль спот (CETS Валюта)</option>
+    </datalist>
+    <script>
+      function autoSelectMarket(el) {
+        const v = el.value.trim().toUpperCase();
+        el.value = v;
+        const m = document.getElementById('market-in');
+        if (!m) return;
+        if (v.endsWith('_TOM') || v.endsWith('_TOD')) {
+          m.value = 'currency/markets/selt/boards/CETS';
+        } else if (['SBER','GAZP','LKOH','YDEX','T','NVTK','ROSN','GMKN','PLZL','TATN','MOEX'].includes(v)) {
+          m.value = 'stock/markets/shares/boards/TQBR';
+        } else {
+          m.value = 'futures/markets/forts/boards/RFUD';
+        }
+      }
+    </script>
+
     <select id="market-in">
             <option value="futures/markets/forts/boards/RFUD" selected>FORTS (Фьючерсы)</option>
       <option value="stock/markets/shares/boards/TQBR">TQBR (Акции)</option>
