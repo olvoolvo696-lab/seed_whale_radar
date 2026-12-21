@@ -539,10 +539,12 @@
       }
     }
 
-        function getHaloColor(norm) {
-      if (norm < 0.35) return 'rgba(0, 188, 212, 0.22)';
-      if (norm < 0.60) return 'rgba(76, 175, 80, 0.28)';
-      return 'rgba(255, 193, 7, 0.34)';
+            function getTopoColor(norm) {
+      if (norm < 0.42) return 'rgba(0, 188, 212, 0.30)';   // 1. Лазурный (подножие массива)
+      if (norm < 0.56) return 'rgba(76, 175, 80, 0.38)';   // 2. Зелёный (нижний склон)
+      if (norm < 0.70) return 'rgba(255, 235, 59, 0.48)';  // 3. Жёлтый (средний пояс)
+      if (norm < 0.82) return 'rgba(255, 152, 0, 0.62)';   // 4. Оранжевый (верхний склон)
+      return 'rgba(239, 83, 80, 0.76)';                    // 5. Ярко-красный (предвершинный гребень 82-92%)
     }
 
     function drawHeatmap() {
@@ -554,23 +556,21 @@
       const { gLo, nRows, nCols, gravGrid, colCaps } = gridData;
       const ts = chart.timeScale();
       const pocPoints = [];
-      const coreBricks = [];
+      const peakBricks = [];
 
-      // ПРОХОД 1: Мягкий размытый ореол (облако периферии без чёрточек)
-      ctx.save();
-      ctx.shadowBlur = 14;
-
+      // ПРОХОД 1: 5 высотных поясов рельефа (от Лазурного до Ярко-красного)
       for (let c = 0; c < nCols; c++) {
         const x0 = ts.timeToCoordinate(tfBars[c].time);
         if (x0 === null) continue;
         const x1 = (c + 1 < nCols) ? ts.timeToCoordinate(tfBars[c + 1].time) : (x0 + 10);
         const colW = Math.max(3, (x1 !== null ? x1 - x0 : 8));
+        const cap = colCaps[c];
 
         let bestR = -1, bestVal = 0;
         for (let r = 0; r < nRows; r++) {
           const v = gravGrid[c][r];
           if (v <= 0) continue;
-                  const norm = Math.min(1.0, v / colCaps[c]);
+          const norm = Math.min(1.0, v / cap);
           if (norm < seaRatio) continue;
 
           if (v > bestVal) {
@@ -584,18 +584,15 @@
           const yBot = candleSeries.priceToCoordinate(pBot);
           if (yTop === null || yBot === null) continue;
 
-          if (norm >= 0.80) {
-            // Запоминаем координаты бордового кирпичика ядра для второго прохода
-            const brickH = Math.max(4.5, yBot - yTop);
-            const brickY = yTop - (brickH - (yBot - yTop)) * 0.5;
-            coreBricks.push({ x: x0, y: brickY, w: colW, h: brickH });
+          const cellH = Math.max(3.5, yBot - yTop);
+          const cellY = yTop - (cellH - (yBot - yTop)) * 0.5;
+
+          if (norm >= 0.92) {
+            // 6. Глубокий бордовый — только реальная вершина концентрации (>= 92%)
+            peakBricks.push({ x: x0, y: cellY, w: colW, h: cellH });
           } else if (!onlyCore) {
-            // Размытое облако периферии (перекрытие +2px убирает щели-чёрточки)
-            const cloudH = Math.max(4, (yBot - yTop) + 2);
-            const col = getHaloColor(norm);
-            ctx.shadowColor = col;
-            ctx.fillStyle = col;
-            ctx.fillRect(x0 - 0.5, yTop - 1, colW + 1, cloudH);
+            ctx.fillStyle = getTopoColor(norm);
+            ctx.fillRect(x0, cellY, colW, cellH);
           }
         }
 
@@ -607,14 +604,13 @@
           pocPoints.push(null);
         }
       }
-      ctx.restore();
 
-      // ПРОХОД 2: Чёткие бордово-коричневые кирпичики ядра поверх размытого облака
-      for (const b of coreBricks) {
-        ctx.fillStyle = 'rgba(148, 27, 47, 0.92)';
+      // ПРОХОД 2: Бордовые вершины массива поверх склонов
+      for (const b of peakBricks) {
+        ctx.fillStyle = 'rgba(136, 14, 39, 0.92)';
         ctx.fillRect(b.x, b.y, b.w, b.h);
-        ctx.strokeStyle = 'rgba(255, 195, 160, 0.45)';
-        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = 'rgba(255, 195, 160, 0.40)';
+        ctx.lineWidth = 0.7;
         ctx.strokeRect(b.x, b.y, b.w, b.h);
       }
 
@@ -632,7 +628,6 @@
         ctx.stroke();
       }
     }
-
     resizeCanvas();
     runEngine();
   </script>
