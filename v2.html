@@ -177,6 +177,8 @@
     </div>
 
     <div class="ctrl-group">
+            <button id="unit-btn" class="toggle-btn" onclick="toggleUnit()">Мера: Штуки</button>
+
       <button id="zone-btn" class="toggle-btn active" onclick="toggleZone()">Зона: Вся</button>
       <button id="poc-btn" class="toggle-btn active" onclick="togglePoc()">Хребет POC</button>
       <button class="toggle-btn" onclick="fitView()" title="Вернуть график по центру экрана">Центр</button>
@@ -251,6 +253,14 @@
     let gridData = null;
     let onlyCore = false;
     let showPoc = true;
+        let useMoney = false;
+    function toggleUnit() {
+      useMoney = !useMoney;
+      const btn = document.getElementById('unit-btn');
+      btn.textContent = useMoney ? 'Мера: Деньги' : 'Мера: Штуки';
+      btn.classList.toggle('active', useMoney);
+      recomputeAndDraw(false);
+    }
 
     function fitView() {
       chart.priceScale('right').applyOptions({ autoScale: true });
@@ -398,7 +408,7 @@
        rawAtoms = await fetchGlobalCandles(ticker, atomInt, days);
         } else {
           daily = await fetchMoexCandles(ticker, market, 24, 220);
-                  const moexInt = days <= 30 ? 1 : (days <= 180 ? 10 : 60);
+                          const moexInt = days <= 30 ? 1 : 10;
         rawAtoms = await fetchMoexCandles(ticker, market, moexInt, days);
 
         }
@@ -462,10 +472,39 @@
 
       for (let c = 0; c < nCols; c++) {
         for (const a of tfBars[c].atoms) {
-          if (a.volume <= 0) continue;
-          const r = Math.max(0, Math.min(nRows - 1, Math.floor((a.close - gLo) / normStep)));
-          atomGrid[c][r] += a.volume;
-          maskGrid[c][r] = 1;
+                    if (a.volume <= 0) continue;
+          const typPrice = (a.high + a.low + a.close) / 3.0;
+          const mass = useMoney ? (a.volume * typPrice) : a.volume;
+
+          const rLo = Math.max(0, Math.min(nRows - 1, Math.floor((a.low - gLo) / normStep)));
+          const rHi = Math.max(0, Math.min(nRows - 1, Math.floor((a.high - gLo) / normStep)));
+                 const rClose = Math.max(0, Math.min(nRows - 1, Math.floor((a.close - gLo) / normStep)));
+          const bodyLo = Math.min(a.open, a.close);
+          const bodyHi = Math.max(a.open, a.close);
+
+          if (rLo === rHi) {
+            atomGrid[c][rLo] += mass;
+            maskGrid[c][rLo] = 1;
+            continue;
+          }
+
+          let wSum = 0;
+          const weights = [];
+          for (let r = rLo; r <= rHi; r++) {
+            const pMid = gLo + (r + 0.5) * normStep;
+            let w = 1.0;
+            if (pMid >= bodyLo && pMid <= bodyHi) w += 1.0;
+            if (r === rClose) w += 1.0;
+            weights.push(w);
+            wSum += w;
+          }
+
+          for (let i = 0; i < weights.length; i++) {
+            const r = rLo + i;
+            atomGrid[c][r] += mass * (weights[i] / wSum);
+            maskGrid[c][r] = 1;
+          }
+
         }
       }
 
