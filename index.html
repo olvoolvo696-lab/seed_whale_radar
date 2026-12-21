@@ -39,7 +39,9 @@
 <div class="toolbar">
   <div class="ctrl-group">
     <label>Тикер MOEX:</label>
-            <datalist id="moex-presets">
+         <input type="text" id="ticker-in" list="moex-presets" value="USDRUBF" placeholder="Выберите тикер..." style="width:130px; text-transform:uppercase;" onfocus="this.dataset.prev=this.value; this.value='';" onblur="if(!this.value) this.value=this.dataset.prev||'USDRUBF';" onchange="autoSelectMarket(this)">
+       
+         <datalist id="moex-presets">
       <option value="USDRUBF">USDRUBF — Вечный USD/RUB</option>
       <option value="SiH7">SiH7 — Фьючерс USD/RUB (03.27)</option>
       <option value="GDH7">GDH7 — Золото / Gold (03.27)</option>
