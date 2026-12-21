@@ -39,7 +39,7 @@
 <div class="toolbar">
   <div class="ctrl-group">
     <label>Тикер MOEX:</label>
-    <input type="text" id="ticker-in" list="moex-presets" value="USDRUBF" style="width:110px; text-transform:uppercase;" onchange="autoSelectMarket(this)">
+        <input type="text" id="ticker-in" list="moex-presets" value="USDRUBF" placeholder="Выберите тикер..." style="width:130px; text-transform:uppercase;" onfocus="this.dataset.prev=this.value; this.value='';" onblur="if(!this.value) this.value=this.dataset.prev||'USDRUBF';" onchange="autoSelectMarket(this)">
     <datalist id="moex-presets">
       <option value="USDRUBF">USDRUBF — Вечный USD/RUB (FORTS)</option>
       <option value="CNYRUBF">CNYRUBF — Вечный CNY/RUB (FORTS)</option>
