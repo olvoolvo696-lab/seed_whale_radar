@@ -148,18 +148,23 @@
     </div>
 
     <div class="ctrl-group">
-      <select id="tf-in">
+           <select id="tf-in">
         <option value="900">15m</option>
-        <option value="3600" selected>1H</option>
+        <option value="3600">1H</option>
         <option value="14400">4H</option>
-        <option value="86400">1D</option>
+        <option value="86400" selected>1D</option>
+        <option value="604800">1W</option>
+        <option value="2592000">1M</option>
       </select>
-           <select id="days-in">
+      <select id="days-in">
         <option value="6">6 дней (1m)</option>
-        <option value="30" selected>30 дней (5m)</option>
+        <option value="30">30 дней (5m)</option>
         <option value="60">60 дней (15m)</option>
-        <option value="180">180 дней (15m)</option>
-        <option value="365">1 год (1H)</option>
+        <option value="180">180 дней (10m)</option>
+        <option value="365" selected>1 год (10m)</option>
+        <option value="1825">5 лет (1H)</option>
+        <option value="3650">10 лет (1D)</option>
+        <option value="7300">20 лет (1D)</option>
       </select>
       <button id="load-btn" onclick="runEngine()">Загрузить</button>
     </div>
@@ -401,16 +406,15 @@
       statusEl.textContent = 'Загрузка данных...';
 
       try {
-        let daily = [];
+               let daily = [];
         if (market === 'global_247') {
-          daily = await fetchGlobalCandles(ticker, 1440, 220);
-                 const atomInt = days <= 6 ? 1 : (days <= 30 ? 5 : (days <= 180 ? 15 : 60));
-       rawAtoms = await fetchGlobalCandles(ticker, atomInt, days);
+          daily = await fetchGlobalCandles(ticker, 1440, Math.max(220, days));
+          const atomInt = days <= 6 ? 1 : (days <= 30 ? 5 : (days <= 180 ? 15 : (days <= 365 ? 60 : 1440)));
+          rawAtoms = (atomInt === 1440) ? daily : await fetchGlobalCandles(ticker, atomInt, days);
         } else {
-          daily = await fetchMoexCandles(ticker, market, 24, 220);
-                          const moexInt = days <= 30 ? 1 : 10;
-        rawAtoms = await fetchMoexCandles(ticker, market, moexInt, days);
-
+          daily = await fetchMoexCandles(ticker, market, 24, Math.max(220, days));
+          const moexInt = days <= 30 ? 1 : (days <= 365 ? 10 : (days <= 1825 ? 60 : 24));
+          rawAtoms = (moexInt === 24) ? daily : await fetchMoexCandles(ticker, market, moexInt, days);
         }
 
         if (!rawAtoms || rawAtoms.length < 10) {
@@ -437,11 +441,19 @@
       if (!rawAtoms || rawAtoms.length === 0) return;
       const tfSec = Number(document.getElementById('tf-in').value);
       const gravPct = Number(document.getElementById('grav-in').value);
+         const stepDiv = (tfSec >= 2592000) ? 10.0 : (tfSec >= 604800 ? 15.0 : 20.0);
+   const activeStep = Math.max((normStep * 20.0) / stepDiv, 0.0001);
       document.getElementById('grav-val').textContent = gravPct + '%';
 
       const buckets = new Map();
       for (const a of rawAtoms) {
-        const bTime = Math.floor(a.time / tfSec) * tfSec;
+                let bTime;
+        if (tfSec === 2592000) {
+          const d = new Date(a.time * 1000);
+          bTime = Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000);
+        } else {
+          bTime = Math.floor(a.time / tfSec) * tfSec;
+        }
         let b = buckets.get(bTime);
         if (!b) {
           b = { time: bTime, open: a.open, high: a.high, low: a.low, close: a.close, atoms: [] };
@@ -465,7 +477,7 @@
         if (b.high > gHi) gHi = b.high;
       }
 
-      const nRows = Math.max(20, Math.ceil((gHi - gLo) / normStep) + 1);
+      const nRows = Math.max(20, Math.ceil((gHi - gLo) / activeStep) + 1);
       const nCols = tfBars.length;
       const atomGrid = Array.from({ length: nCols }, () => new Float64Array(nRows));
       const maskGrid = Array.from({ length: nCols }, () => new Uint8Array(nRows));
@@ -476,9 +488,9 @@
           const typPrice = (a.high + a.low + a.close) / 3.0;
           const mass = useMoney ? (a.volume * typPrice) : a.volume;
 
-          const rLo = Math.max(0, Math.min(nRows - 1, Math.floor((a.low - gLo) / normStep)));
-          const rHi = Math.max(0, Math.min(nRows - 1, Math.floor((a.high - gLo) / normStep)));
-                 const rClose = Math.max(0, Math.min(nRows - 1, Math.floor((a.close - gLo) / normStep)));
+          const rLo = Math.max(0, Math.min(nRows - 1, Math.floor((a.low - gLo) / activeStep)));
+          const rHi = Math.max(0, Math.min(nRows - 1, Math.floor((a.high - gLo) / activeStep)));
+                 const rClose = Math.max(0, Math.min(nRows - 1, Math.floor((a.close - gLo) / activeStep)));
           const bodyLo = Math.min(a.open, a.close);
           const bodyHi = Math.max(a.open, a.close);
 
@@ -491,7 +503,7 @@
           let wSum = 0;
           const weights = [];
           for (let r = rLo; r <= rHi; r++) {
-            const pMid = gLo + (r + 0.5) * normStep;
+            const pMid = gLo + (r + 0.5) * activeStep;
             let w = 1.0;
             if (pMid >= bodyLo && pMid <= bodyHi) w += 1.0;
             if (r === rClose) w += 1.0;
@@ -579,12 +591,13 @@
     }
 
             function getTopoColor(norm) {
-      if (norm < 0.42) return 'rgba(0, 188, 212, 0.30)';   // 1. Лазурный (подножие массива)
-      if (norm < 0.56) return 'rgba(76, 175, 80, 0.38)';   // 2. Зелёный (нижний склон)
-      if (norm < 0.70) return 'rgba(255, 235, 59, 0.48)';  // 3. Жёлтый (средний пояс)
-      if (norm < 0.82) return 'rgba(255, 152, 0, 0.62)';   // 4. Оранжевый (верхний склон)
-      return 'rgba(239, 83, 80, 0.76)';                    // 5. Ярко-красный (предвершинный гребень 82-92%)
-    }
+   if (norm < 0.40) return 'rgba(0, 188, 212, 0.30)';   // 1. Лазурный (подножие)
+   if (norm < 0.54) return 'rgba(76, 175, 80, 0.38)';   // 2. Зелёный (нижний склон)
+   if (norm < 0.67) return 'rgba(255, 235, 59, 0.48)';  // 3. Жёлтый (средний пояс)
+   if (norm < 0.78) return 'rgba(255, 152, 0, 0.62)';   // 4. Оранжевый (верхний склон)
+   return 'rgba(239, 83, 80, 0.78)';                    // 5. Ярко-красный (пред-ядро 78-88%)
+ }
+
 
     function drawHeatmap() {
       const rect = chartContainer.getBoundingClientRect();
@@ -617,8 +630,8 @@
             bestR = r;
           }
 
-          const pTop = gLo + (r + 1) * normStep;
-          const pBot = gLo + r * normStep;
+          const pTop = gLo + (r + 1) * activeStep;
+          const pBot = gLo + r * activeStep;
           const yTop = candleSeries.priceToCoordinate(pTop);
           const yBot = candleSeries.priceToCoordinate(pBot);
           if (yTop === null || yBot === null) continue;
@@ -626,7 +639,7 @@
           const cellH = Math.max(3.5, yBot - yTop);
           const cellY = yTop - (cellH - (yBot - yTop)) * 0.5;
 
-          if (norm >= 0.92) {
+          if (norm >= 0.88) {
             // 6. Глубокий бордовый — только реальная вершина концентрации (>= 92%)
             peakBricks.push({ x: x0, y: cellY, w: colW, h: cellH });
           } else if (!onlyCore) {
@@ -636,7 +649,7 @@
         }
 
         if (bestR >= 0) {
-          const pocPrice = gLo + (bestR + 0.5) * normStep;
+          const pocPrice = gLo + (bestR + 0.5) * activeStep;
           const yPoc = candleSeries.priceToCoordinate(pocPrice);
           if (yPoc !== null) pocPoints.push({ x: x0 + colW * 0.5, y: yPoc });
         } else {
