@@ -525,7 +525,7 @@
           const clamped = Math.min(pk, emaBase * 2.8);
           emaBase = alpha * clamped + (1.0 - alpha) * emaBase;
         }
-        colCaps[c] = Math.max(emaBase * 1.45, 1e-9);
+        colCaps[c] = Math.max(emaBase * 1.85, 1e-9);
       }
 
       document.getElementById('hud-cap').textContent = `EMA-34 (${Math.round(colCaps[nCols - 1]).toLocaleString('ru-RU')})`;
