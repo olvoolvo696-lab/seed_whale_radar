@@ -154,10 +154,12 @@
         <option value="14400">4H</option>
         <option value="86400">1D</option>
       </select>
-      <select id="days-in">
-        <option value="14">14 дней (1m)</option>
-        <option value="30" selected>30 дней (1m)</option>
-        <option value="60">60 дней (1m)</option>
+           <select id="days-in">
+        <option value="6">6 дней (1m)</option>
+        <option value="30" selected>30 дней (5m)</option>
+        <option value="60">60 дней (15m)</option>
+        <option value="180">180 дней (15m)</option>
+        <option value="365">1 год (1H)</option>
       </select>
       <button id="load-btn" onclick="runEngine()">Загрузить</button>
     </div>
@@ -392,7 +394,8 @@
         let daily = [];
         if (market === 'global_247') {
           daily = await fetchGlobalCandles(ticker, 1440, 220);
-          rawAtoms = await fetchGlobalCandles(ticker, 1, days);
+                 const atomInt = days <= 6 ? 1 : (days <= 30 ? 5 : (days <= 180 ? 15 : 60));
+       rawAtoms = await fetchGlobalCandles(ticker, atomInt, days);
         } else {
           daily = await fetchMoexCandles(ticker, market, 24, 220);
           rawAtoms = await fetchMoexCandles(ticker, market, 1, days);
