@@ -39,24 +39,22 @@
 <div class="toolbar">
   <div class="ctrl-group">
     <label>Тикер MOEX:</label>
-        <input type="text" id="ticker-in" list="moex-presets" value="USDRUBF" placeholder="Выберите тикер..." style="width:130px; text-transform:uppercase;" onfocus="this.dataset.prev=this.value; this.value='';" onblur="if(!this.value) this.value=this.dataset.prev||'USDRUBF';" onchange="autoSelectMarket(this)">
-    <datalist id="moex-presets">
-      <option value="USDRUBF">USDRUBF — Вечный USD/RUB (FORTS)</option>
-      <option value="CNYRUBF">CNYRUBF — Вечный CNY/RUB (FORTS)</option>
-      <option value="EURRUBF">EURRUBF — Вечный EUR/RUB (FORTS)</option>
-      <option value="IMOEXF">IMOEXF — Вечный Индекс Мосбиржи (FORTS)</option>
-      <option value="GLDRUBF">GLDRUBF — Вечный Золото/RUB (FORTS)</option>
-      <option value="SiH7">SiH7 — Фьючерс USD/RUB (FORTS)</option>
-      <option value="CRH7">CRH7 — Фьючерс CNY/RUB (FORTS)</option>
-      <option value="BRF7">BRF7 — Фьючерс Нефть Brent (FORTS)</option>
-      <option value="NGF7">NGF7 — Фьючерс Природный газ (FORTS)</option>
-      <option value="SBER">SBER — Сбербанк (TQBR Акции)</option>
-      <option value="GAZP">GAZP — Газпром (TQBR Акции)</option>
-      <option value="LKOH">LKOH — Лукойл (TQBR Акции)</option>
-      <option value="YDEX">YDEX — Яндекс (TQBR Акции)</option>
-      <option value="T">T — Т-Технологии (TQBR Акции)</option>
-      <option value="NVTK">NVTK — Новатэк (TQBR Акции)</option>
-      <option value="CNYRUB_TOM">CNYRUB_TOM — Юань/Рубль спот (CETS Валюта)</option>
+            <datalist id="moex-presets">
+      <option value="USDRUBF">USDRUBF — Вечный USD/RUB</option>
+      <option value="SiH7">SiH7 — Фьючерс USD/RUB (03.27)</option>
+      <option value="GDH7">GDH7 — Золото / Gold (03.27)</option>
+      <option value="GLDRUBF">GLDRUBF — Вечное Золото (RUB)</option>
+      <option value="SVH7">SVH7 — Серебро / Silver (03.27)</option>
+      <option value="PTH7">PTH7 — Платина / Platinum (03.27)</option>
+      <option value="CEH7">CEH7 — Медь / Copper (03.27)</option>
+      <option value="IMOEXF">IMOEXF — Вечный Индекс Мосбиржи</option>
+      <option value="MXH7">MXH7 — Фьючерс Индекс Мосбиржи (03.27)</option>
+      <option value="SP500F">SP500F — Вечный S&P 500</option>
+      <option value="SFH7">SFH7 — Фьючерс S&P 500 (03.27)</option>
+      <option value="QQQF">QQQF — Вечный NASDAQ 100</option>
+      <option value="NAH7">NAH7 — Фьючерс NASDAQ 100 (03.27)</option>
+      <option value="BTCUSDF">BTCUSDF — Вечный Биткоин (USD)</option>
+      <option value="BTF7">BTF7 — Фьючерс Биткоин (01.27)</option>
     </datalist>
     <script>
       function autoSelectMarket(el) {
