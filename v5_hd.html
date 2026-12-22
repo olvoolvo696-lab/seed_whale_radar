@@ -146,11 +146,11 @@
         <option value="stock/markets/index/boards/SNDX|IMOEX">4. Индекс МосБиржи (IMOEX)</option>
         <option value="futures/markets/forts/boards/RFUD|MXH7">5. Фьючерс Индекс МосБиржи (MXH7)</option>
         <option value="stock/markets/index/boards/SNDX|RGBI">6. Индекс ОФЗ (RGBI)</option>
-        <option value="global_247|XAU-USDT-SWAP">7. Gold / Золото (XAUUSDT)</option>
-        <option value="global_247|XAG-USDT-SWAP">8. Silver / Серебро (XAGUSDT)</option>
+        <option value="global_247|XAUUSDT">7. Gold / Золото (XAUUSDT)</option>
+        <option value="global_247|XAGUSDT">8. Silver / Серебро (XAGUSDT)</option>
         <option value="futures/markets/forts/boards/RFUD|PTH7">9. Фьючерс Платина (PTH7)</option>
         <option value="futures/markets/forts/boards/RFUD|CEH7">10. Фьючерс Медь (CEH7)</option>
-        <option value="global_247|BTC-USDT-SWAP">11. Биткоин (BTCUSDT)</option>
+        <option value="global_247|BTCUSDT">11. Биткоин (BTCUSDT)</option>
         <option value="futures/markets/forts/boards/RFUD|SFH7">12. Фьючерс S&P 500 (SFH7)</option>
         <option value="futures/markets/forts/boards/RFUD|NAH7">13. Фьючерс Nasdaq-100 (NAH7)</option>
       </select>
@@ -375,7 +375,7 @@
         }
         start += rows.length;
         document.getElementById('status').textContent = `Загрузка MOEX: ${all.length} баров...`;
-        if (rows.length < 500 || all.length >= 45000) break;
+        if (rows.length < 500 || all.length >= 150000) break;
       }
       return all;
     }
@@ -389,7 +389,7 @@
       let chunks = [];
       let total = 0;
 
-      while (curEnd > startMs && total < 45000) {
+      while (curEnd > startMs && total < 150000) {
         const url = "https://api." + "bybit" + ".com/v5/market/kline?category=linear&symbol=" + `${sym}&interval=${bybitInt}&end=${curEnd}&limit=1000`;
         const resp = await fetch(url);
         if (!resp.ok) throw new Error('Bybit HTTP ' + resp.status);
