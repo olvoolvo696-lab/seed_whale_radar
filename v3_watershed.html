@@ -618,17 +618,15 @@
         const colW = Math.max(3, (x1 !== null ? x1 - x0 : 8));
         const cap = colCaps[c];
 
-        let bestR = -1, bestVal = 0;
+                // Собираем все активные этажи выше Уровня моря
+        const activeCells = [];
         for (let r = 0; r < nRows; r++) {
           const v = gravGrid[c][r];
           if (v <= 0) continue;
           const norm = Math.min(1.0, v / cap);
           if (norm < seaRatio) continue;
 
-          if (v > bestVal) {
-            bestVal = v;
-            bestR = r;
-          }
+          activeCells.push({ r, v, norm });
 
           const pTop = gLo + (r + 1) * activeStep;
           const pBot = gLo + r * activeStep;
@@ -640,7 +638,6 @@
           const cellY = yTop - (cellH - (yBot - yTop)) * 0.5;
 
           if (norm >= 0.88) {
-            // 6. Глубокий бордовый — только реальная вершина концентрации (>= 92%)
             peakBricks.push({ x: x0, y: cellY, w: colW, h: cellH });
           } else if (!onlyCore) {
             ctx.fillStyle = getTopoColor(norm);
@@ -648,13 +645,58 @@
           }
         }
 
-        if (bestR >= 0) {
-          const pocPrice = gLo + (bestR + 0.5) * activeStep;
+        // ВОДОРАЗДЕЛ ПО СЕДЛОВИНАМ + ЦЕНТРОИД ГЛАВНОГО КЛАСТЕРА (POC)
+        if (activeCells.length > 0) {
+          const clusters = [];
+          let curCluster = [activeCells[0]];
+          let curPeak = activeCells[0].v;
+
+          for (let i = 1; i < activeCells.length; i++) {
+            const prev = activeCells[i - 1];
+            const curr = activeCells[i];
+            const isAdjacent = (curr.r === prev.r + 1);
+
+            // Разрезаем массив, если плотность упала в седловину (глубже 25% от пика)
+            const isSaddle = isAdjacent && (prev.v < curPeak * 0.75) && (curr.v > prev.v);
+
+            if (!isAdjacent || isSaddle) {
+              clusters.push(curCluster);
+              curCluster = [curr];
+              curPeak = curr.v;
+            } else {
+              curCluster.push(curr);
+              if (curr.v > curPeak) curPeak = curr.v;
+            }
+          }
+          clusters.push(curCluster);
+
+          // Выбираем кластер с максимальной суммарной массой
+          let bestCluster = clusters[0];
+          let maxMass = 0;
+          for (const cl of clusters) {
+            const mass = cl.reduce((sum, item) => sum + item.v, 0);
+            if (mass > maxMass) {
+              maxMass = mass;
+              bestCluster = cl;
+            }
+          }
+
+          // Считаем взвешенный центр тяжести (Центроид) победившего кластера
+          let weightedPriceSum = 0;
+          let totalWeight = 0;
+          for (const item of bestCluster) {
+            const floorPrice = gLo + (item.r + 0.5) * activeStep;
+            weightedPriceSum += floorPrice * item.v;
+            totalWeight += item.v;
+          }
+
+          const pocPrice = weightedPriceSum / totalWeight;
           const yPoc = candleSeries.priceToCoordinate(pocPrice);
           if (yPoc !== null) pocPoints.push({ x: x0 + colW * 0.5, y: yPoc });
         } else {
           pocPoints.push(null);
         }
+
       }
 
       // ПРОХОД 2: Бордовые вершины массива поверх склонов
