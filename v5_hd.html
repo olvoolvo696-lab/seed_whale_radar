@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whale Gravity Radar [1m Cloud Terminal]</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d1117;
+      color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      font-size: 13px;
+      z-index: 10;
+    }
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    label { color: #8b949e; white-space: nowrap; }
+    input[type="text"], select {
+      background: #0d1117;
+      color: #f0f6fc;
+      border: 1px solid #30363d;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: #58a6ff; }
+    button {
+      background: #238636;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: #2ea043; }
+    button.toggle-btn {
+      background: #21262d;
+      border: 1px solid #30363d;
+      color: #c9d1d9;
+      font-weight: 500;
+    }
+    button.toggle-btn.active {
+      background: #1f6feb;
+      border-color: #388bfd;
+      color: #ffffff;
+    }
+    input[type="range"] { width: 90px; cursor: pointer; accent-color: #58a6ff; }
+    .val-badge {
+      min-width: 34px;
+      text-align: right;
+      color: #58a6ff;
+      font-weight: 600;
+    }
+    #status {
+      margin-left: auto;
+      font-size: 12px;
+      color: #7ee787;
+    }
+    #chart-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+    }
+    #chart { width: 100%; height: 100%; }
+    #overlay {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+    #hud {
+      position: absolute;
+      bottom: 34px; left: 14px;
+      background: rgba(13, 17, 23, 0.88);
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: #c9d1d9;
+      z-index: 5;
+      pointer-events: none;
+    }
+    #hud span { color: #f0f6fc; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="ctrl-group">
+      <label>Тикер:</label>
+      <input type="text" id="ticker-in" list="moex-presets" value="XAUUSDT" placeholder="Выберите тикер..." style="width:130px; text-transform:uppercase;" onfocus="this.dataset.prev=this.value; this.value='';" onblur="if(!this.value) this.value=this.dataset.prev||'XAUUSDT';" onchange="autoSelectMarket(this)">
+      <datalist id="moex-presets">
+        <option value="XAUUSDT">XAUUSDT — Мировое Золото USD/oz (24/7)</option>
+        <option value="XAGUSDT">XAGUSDT — Мировое Серебро USD/oz (24/7)</option>
+        <option value="PAXGUSDT">PAXGUSDT — Спот Золото LBMA 1 oz (24/7)</option>
+        <option value="BTCUSDT">BTCUSDT — Мировой Биткоин USD (24/7)</option>
+        <option value="USDRUBF">USDRUBF — MOEX Вечный USD/RUB</option>
+        <option value="SiH7">SiH7 — MOEX Фьючерс USD/RUB (03.27)</option>
+        <option value="GDH7">GDH7 — MOEX Золото USD/oz (03.27)</option>
+        <option value="GLDRUBF">GLDRUBF — MOEX Вечное Золото RUB</option>
+        <option value="SVH7">SVH7 — MOEX Серебро USD/oz (03.27)</option>
+        <option value="PTH7">PTH7 — MOEX Платина USD/oz (03.27)</option>
+        <option value="CEH7">CEH7 — MOEX Медь (03.27)</option>
+        <option value="IMOEXF">IMOEXF — MOEX Вечный Индекс Мосбиржи</option>
+        <option value="MXH7">MXH7 — MOEX Фьючерс Индекс Мосбиржи (03.27)</option>
+        <option value="SP500F">SP500F — MOEX Вечный S&amp;P 500</option>
+        <option value="SFH7">SFH7 — MOEX Фьючерс S&amp;P 500 (03.27)</option>
+        <option value="QQQF">QQQF — MOEX Вечный NASDAQ 100</option>
+        <option value="NAH7">NAH7 — MOEX Фьючерс NASDAQ 100 (03.27)</option>
+        <option value="BTCUSDF">BTCUSDF — MOEX Вечный Биткоин USD</option>
+        <option value="BTF7">BTF7 — MOEX Фьючерс Биткоин (01.27)</option>
+        <option value="SBER">SBER — MOEX Сбербанк (Акции)</option>
+        <option value="GAZP">GAZP — MOEX Газпром (Акции)</option>
+        <option value="LKOH">LKOH — MOEX Лукойл (Акции)</option>
+        <option value="YDEX">YDEX — MOEX Яндекс (Акции)</option>
+      </datalist>
+      <select id="watchlist-in" onchange="applyWatchlist(this.value)" title="Список Мой1">
+        <option value="">★ Мой1 (выбрать...)</option>
+        <option value="futures/markets/forts/boards/RFUD|USDRUBF">1. Вечный USD/RUB (USDRUBF)</option>
+        <option value="futures/markets/forts/boards/RFUD|SiH7">2. Фьючерс USD/RUB (SiH7)</option>
+        <option value="currency/markets/selt/boards/CETS|USD000UTSTOM">3. Доллар / Рубль (USD000UTSTOM)</option>
+        <option value="stock/markets/index/boards/SNDX|IMOEX">4. Индекс МосБиржи (IMOEX)</option>
+        <option value="futures/markets/forts/boards/RFUD|MXH7">5. Фьючерс Индекс МосБиржи (MXH7)</option>
+        <option value="stock/markets/index/boards/SNDX|RGBI">6. Индекс ОФЗ (RGBI)</option>
+        <option value="global_247|XAU-USDT-SWAP">7. Gold / Золото (XAUUSDT)</option>
+        <option value="global_247|XAG-USDT-SWAP">8. Silver / Серебро (XAGUSDT)</option>
+        <option value="futures/markets/forts/boards/RFUD|PTH7">9. Фьючерс Платина (PTH7)</option>
+        <option value="futures/markets/forts/boards/RFUD|CEH7">10. Фьючерс Медь (CEH7)</option>
+        <option value="global_247|BTC-USDT-SWAP">11. Биткоин (BTCUSDT)</option>
+        <option value="futures/markets/forts/boards/RFUD|SFH7">12. Фьючерс S&P 500 (SFH7)</option>
+        <option value="futures/markets/forts/boards/RFUD|NAH7">13. Фьючерс Nasdaq-100 (NAH7)</option>
+      </select>
+
+      <select id="market-in">
+        <option value="global_247">Мировой 24/7 (XAU, XAG, BTC)</option>
+        <option value="futures/markets/forts/boards/RFUD">MOEX FORTS (Фьючерсы)</option>
+        <option value="stock/markets/shares/boards/TQBR">MOEX Акции (TQBR)</option>
+        <option value="currency/markets/selt/boards/CETS">MOEX Валюта (CETS)</option>
+        <option value="stock/markets/index/boards/SNDX">MOEX Индексы (SNDX)</option>
+
+      </select>
+    </div>
+
+    <div class="ctrl-group">
+           <select id="tf-in">
+        <option value="900">15m</option>
+        <option value="3600">1H</option>
+        <option value="14400">4H</option>
+        <option value="86400" selected>1D</option>
+        <option value="604800">1W</option>
+        <option value="2592000">1M</option>
+      </select>
+      <select id="days-in">
+        <option value="6">6 дней (1m)</option>
+        <option value="30">30 дней (5m)</option>
+        <option value="60">60 дней (15m)</option>
+        <option value="180">180 дней (10m)</option>
+        <option value="365" selected>1 год (10m)</option>
+        <option value="1825">5 лет (1H)</option>
+        <option value="3650">10 лет (1D)</option>
+        <option value="7300">20 лет (1D)</option>
+      </select>
+      <button id="load-btn" onclick="runEngine()">Загрузить</button>
+    </div>
+
+    <div class="ctrl-group">
+      <label>Уровень моря:</label>
+      <input type="range" id="sea-in" min="10" max="92" value="45" oninput="updateSliders()">
+      <span class="val-badge" id="sea-val">45%</span>
+    </div>
+
+    <div class="ctrl-group">
+      <label>Гравитация:</label>
+      <input type="range" id="grav-in" min="0" max="100" value="50" oninput="recomputeAndDraw()">
+      <span class="val-badge" id="grav-val">50%</span>
+    </div>
+
+    <div class="ctrl-group">
+            <button id="unit-btn" class="toggle-btn" onclick="toggleUnit()">Мера: Штуки</button>
+      <button id="atom-mode-btn" class="toggle-btn active" onclick="cycleAtomMode()">Атом: Профиль</button>
+      <button id="zone-btn" class="toggle-btn active" onclick="toggleZone()">Зона: Вся</button>
+      <button id="poc-btn" class="toggle-btn active" onclick="togglePoc()">Хребет POC</button>
+      <button class="toggle-btn" onclick="fitView()" title="Вернуть график по центру экрана">Центр</button>
+    </div>
+
+    <div id="status">Готов к работе</div>
+  </div>
+
+  <div id="chart-wrap">
+    <div id="chart"></div>
+    <canvas id="overlay"></canvas>
+    <div id="hud">
+      Атомов в расчёте: <span id="hud-atoms">0</span><br>
+      Norm D-ATR (шаг): <span id="hud-atr">—</span><br>
+      P92 Потолок (ТФ): <span id="hud-cap">—</span>
+    </div>
+  </div>
+
+  <script>
+    function autoSelectMarket(el) {
+      const v = el.value.trim().toUpperCase();
+      el.value = v;
+      const m = document.getElementById('market-in');
+      if (!m) return;
+      if (v.endsWith('USDT') || v.endsWith('USDC') || v === 'XAUUSD' || v === 'XAGUSD') {
+        m.value = 'global_247';
+      } else if (v.endsWith('_TOM') || v.endsWith('_TOD')) {
+        m.value = 'currency/markets/selt/boards/CETS';
+      } else if (['SBER','GAZP','LKOH','YDEX','T','NVTK','ROSN','GMKN','PLZL','TATN','MOEX'].includes(v)) {
+        m.value = 'stock/markets/shares/boards/TQBR';
+      } else {
+        m.value = 'futures/markets/forts/boards/RFUD';
+      }
+    }
+
+    const chartContainer = document.getElementById('chart');
+    const overlayCanvas = document.getElementById('overlay');
+    const ctx = overlayCanvas.getContext('2d');
+
+    const chart = LightweightCharts.createChart(chartContainer, {
+      layout: {
+        background: { type: 'solid', color: '#0d1117' },
+        textColor: '#8b949e',
+      },
+      grid: {
+        vertLines: { color: '#161b22' },
+        horzLines: { color: '#161b22' },
+      },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: {
+        borderColor: '#30363d',
+        autoScale: true,
+      },
+      timeScale: {
+        borderColor: '#30363d',
+        timeVisible: true,
+        secondsVisible: false,
+      },
+    });
+
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: '#26a69a',
+      downColor: '#ef5350',
+      borderVisible: false,
+      wickUpColor: '#26a69a',
+      wickDownColor: '#ef5350',
+    });
+
+    let rawAtoms = [];
+    let normStep = 0.1;
+    let tfBars = [];
+    let gridData = null;
+    let onlyCore = false;
+    let showPoc = true;
+        let useMoney = false;
+    function toggleUnit() {
+      useMoney = !useMoney;
+      const btn = document.getElementById('unit-btn');
+      btn.textContent = useMoney ? 'Мера: Деньги' : 'Мера: Штуки';
+      btn.classList.toggle('active', useMoney);
+      recomputeAndDraw(false);
+    }
+    function applyWatchlist(val) {
+      if (!val) return;
+      const [mkt, tkr] = val.split('|');
+      document.getElementById('market-in').value = mkt;
+      document.getElementById('ticker-in').value = tkr;
+      runEngine();
+    }
+
+    let atomMode = 'profile'; // 'profile' | 'uniform' | 'point'
+    function cycleAtomMode() {
+      const btn = document.getElementById('atom-mode-btn');
+      if (atomMode === 'profile') {
+        atomMode = 'uniform';
+        btn.textContent = 'Атом: Равномерно';
+      } else if (atomMode === 'uniform') {
+        atomMode = 'point';
+        btn.textContent = 'Атом: Точка';
+      } else {
+        atomMode = 'profile';
+        btn.textContent = 'Атом: Профиль';
+      }
+      recomputeAndDraw(false);
+    }
+
+    function fitView() {
+      chart.priceScale('right').applyOptions({ autoScale: true });
+      chart.timeScale().fitContent();
+      requestAnimationFrame(drawHeatmap);
+    }
+
+    function updateSliders() {
+      document.getElementById('sea-val').textContent = document.getElementById('sea-in').value + '%';
+      document.getElementById('grav-val').textContent = document.getElementById('grav-in').value + '%';
+      drawHeatmap();
+    }
+
+    function toggleZone() {
+      onlyCore = !onlyCore;
+      const btn = document.getElementById('zone-btn');
+      btn.textContent = onlyCore ? 'Зона: Ядро' : 'Зона: Вся';
+      btn.classList.toggle('active', !onlyCore);
+      drawHeatmap();
+    }
+
+    function togglePoc() {
+      showPoc = !showPoc;
+      document.getElementById('poc-btn').classList.toggle('active', showPoc);
+      drawHeatmap();
+    }
+
+    function resizeCanvas() {
+      const rect = chartContainer.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      overlayCanvas.width = rect.width * dpr;
+      overlayCanvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawHeatmap();
+    }
+    window.addEventListener('resize', resizeCanvas);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(drawHeatmap));
+    chart.timeScale().subscribeVisibleTimeRangeChange(() => requestAnimationFrame(drawHeatmap));
+
+    async function fetchMoexCandles(ticker, marketPath, interval, daysBack) {
+      const dtFrom = new Date(Date.now() - daysBack * 86400 * 1000).toISOString().slice(0, 10);
+      let all = [];
+      let start = 0;
+      while (true) {
+        const url = "https://iss." + "moex" + ".com/iss/engines/" + `${marketPath}/securities/${ticker}/candles.json?interval=${interval}&from=${dtFrom}&start=${start}&iss.meta=off`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        const cols = json.candles.columns;
+        const rows = json.candles.data;
+        if (!rows || rows.length === 0) break;
+
+        const io = cols.indexOf('open'), ih = cols.indexOf('high'), il = cols.indexOf('low');
+        const ic = cols.indexOf('close'), iv = cols.indexOf('volume'), ib = cols.indexOf('begin');
+
+        for (const r of rows) {
+          const ts = Math.floor(new Date(r[ib].replace(' ', 'T') + '+03:00').getTime() / 1000);
+          all.push({
+            time: ts,
+            open: Number(r[io]),
+            high: Number(r[ih]),
+            low: Number(r[il]),
+            close: Number(r[ic]),
+            volume: Number(r[iv] || 0)
+          });
+        }
+        start += rows.length;
+        document.getElementById('status').textContent = `Загрузка MOEX: ${all.length} баров...`;
+        if (rows.length < 500 || all.length >= 45000) break;
+      }
+      return all;
+    }
+
+    async function fetchGlobalCandles(symbol, intervalMin, daysBack) {
+      const sym = symbol.replace('/', '').toUpperCase();
+      const endMs = Date.now();
+      const startMs = endMs - daysBack * 86400 * 1000;
+      const bybitInt = intervalMin === 1440 ? 'D' : String(intervalMin);
+      let curEnd = endMs;
+      let chunks = [];
+      let total = 0;
+
+      while (curEnd > startMs && total < 45000) {
+        const url = "https://api." + "bybit" + ".com/v5/market/kline?category=linear&symbol=" + `${sym}&interval=${bybitInt}&end=${curEnd}&limit=1000`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('Bybit HTTP ' + resp.status);
+        const json = await resp.json();
+        const list = json?.result?.list || [];
+        if (list.length === 0) break;
+
+        const parsed = [];
+        for (const item of list) {
+          const tMs = Number(item[0]);
+          if (tMs < startMs) continue;
+          parsed.push({
+            time: Math.floor(tMs / 1000),
+            open: Number(item[1]),
+            high: Number(item[2]),
+            low: Number(item[3]),
+            close: Number(item[4]),
+            volume: Number(item[5] || 0)
+          });
+        }
+        parsed.reverse();
+        chunks.unshift(parsed);
+        total += parsed.length;
+
+        const oldestMs = Number(list[list.length - 1][0]);
+        if (oldestMs >= curEnd || oldestMs <= startMs) break;
+        curEnd = oldestMs - 1;
+        document.getElementById('status').textContent = `Загрузка 24/7: ${total} баров...`;
+      }
+      return chunks.flat();
+    }
+
+    function calcNormDailyAtr(dailyBars) {
+      if (dailyBars.length < 5) return 0.1;
+      const trs = [];
+      for (let i = 1; i < dailyBars.length; i++) {
+        const c = dailyBars[i], p = dailyBars[i - 1];
+        const tr = Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close));
+        if (tr > 0) trs.push(tr);
+      }
+      trs.sort((a, b) => a - b);
+      const trim = Math.floor(trs.length * 0.15);
+      const core = trs.slice(trim, Math.max(trim + 1, trs.length - trim));
+      return core.reduce((s, v) => s + v, 0) / core.length;
+    }
+
+    async function runEngine() {
+      const ticker = document.getElementById('ticker-in').value.trim().toUpperCase();
+      const market = document.getElementById('market-in').value;
+      const days = Number(document.getElementById('days-in').value);
+      const statusEl = document.getElementById('status');
+
+      if (!ticker) return;
+      statusEl.style.color = '#e3b341';
+      statusEl.textContent = 'Загрузка данных...';
+
+      try {
+               let daily = [];
+        if (market === 'global_247') {
+          daily = await fetchGlobalCandles(ticker, 1440, Math.max(220, days));
+                 const atomInt = days <= 30 ? 1 : (days <= 180 ? 5 : (days <= 365 ? 15 : 1440));
+          rawAtoms = (atomInt === 1440) ? daily : await fetchGlobalCandles(ticker, atomInt, days);
+        } else {
+          daily = await fetchMoexCandles(ticker, market, 24, Math.max(220, days));
+                 const moexInt = days <= 180 ? 1 : (days <= 365 ? 10 : (days <= 1825 ? 60 : 24));
+          rawAtoms = (moexInt === 24) ? daily : await fetchMoexCandles(ticker, market, moexInt, days);
+        }
+
+        if (!rawAtoms || rawAtoms.length < 10) {
+          throw new Error('Нет данных по тикеру');
+        }
+
+        const normAtr = calcNormDailyAtr(daily);
+        normStep = Math.max(normAtr / 40.0, 0.0001);
+
+        document.getElementById('hud-atoms').textContent = rawAtoms.length.toLocaleString('ru-RU');
+        document.getElementById('hud-atr').textContent = `${normAtr.toFixed(2)} (шаг ${normStep.toFixed(4)})`;
+
+        recomputeAndDraw(true);
+        statusEl.style.color = '#7ee787';
+        statusEl.textContent = `Готово: ${ticker} (${rawAtoms.length} 1m)`;
+      } catch (err) {
+        statusEl.style.color = '#f85149';
+        statusEl.textContent = `Ошибка загрузки ${ticker} (проверьте тикер/рынок)`;
+        console.error(err);
+      }
+    }
+
+    function recomputeAndDraw(shouldFit = false) {
+      if (!rawAtoms || rawAtoms.length === 0) return;
+      const tfSec = Number(document.getElementById('tf-in').value);
+      const gravPct = Number(document.getElementById('grav-in').value);
+            const stepDiv = (tfSec >= 2592000) ? 20.0 : (tfSec >= 604800 ? 30.0 : 40.0);
+      const activeStep = Math.max((normStep * 40.0) / stepDiv, 0.0001);
+      document.getElementById('grav-val').textContent = gravPct + '%';
+
+      const buckets = new Map();
+      for (const a of rawAtoms) {
+                let bTime;
+        if (tfSec === 2592000) {
+          const d = new Date(a.time * 1000);
+          bTime = Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1000);
+        } else {
+          bTime = Math.floor(a.time / tfSec) * tfSec;
+        }
+        let b = buckets.get(bTime);
+        if (!b) {
+          b = { time: bTime, open: a.open, high: a.high, low: a.low, close: a.close, atoms: [] };
+          buckets.set(bTime, b);
+        } else {
+          if (a.high > b.high) b.high = a.high;
+          if (a.low < b.low) b.low = a.low;
+          b.close = a.close;
+        }
+        b.atoms.push(a);
+      }
+
+      tfBars = Array.from(buckets.values()).sort((a, b) => a.time - b.time);
+      candleSeries.setData(tfBars.map(b => ({
+        time: b.time, open: b.open, high: b.high, low: b.low, close: b.close
+      })));
+
+      let gLo = Infinity, gHi = -Infinity;
+      for (const b of tfBars) {
+        if (b.low < gLo) gLo = b.low;
+        if (b.high > gHi) gHi = b.high;
+      }
+
+      const nRows = Math.max(20, Math.ceil((gHi - gLo) / activeStep) + 1);
+      const nCols = tfBars.length;
+      const atomGrid = Array.from({ length: nCols }, () => new Float64Array(nRows));
+      const maskGrid = Array.from({ length: nCols }, () => new Uint8Array(nRows));
+
+      for (let c = 0; c < nCols; c++) {
+        for (const a of tfBars[c].atoms) {
+                    if (a.volume <= 0) continue;
+          const typPrice = (a.high + a.low + a.close) / 3.0;
+          const mass = useMoney ? (a.volume * typPrice) : a.volume;
+
+          const rLo = Math.max(0, Math.min(nRows - 1, Math.floor((a.low - gLo) / activeStep)));
+          const rHi = Math.max(0, Math.min(nRows - 1, Math.floor((a.high - gLo) / activeStep)));
+                 const rClose = Math.max(0, Math.min(nRows - 1, Math.floor((a.close - gLo) / activeStep)));
+          const bodyLo = Math.min(a.open, a.close);
+          const bodyHi = Math.max(a.open, a.close);
+
+                    if (atomMode === 'point' || rLo === rHi) {
+            const targetR = (atomMode === 'point') ? rClose : rLo;
+            atomGrid[c][targetR] += mass;
+            maskGrid[c][targetR] = 1;
+            continue;
+          }
+
+          let wSum = 0;
+          const weights = [];
+          for (let r = rLo; r <= rHi; r++) {
+            let w = 1.0;
+            if (atomMode === 'profile') {
+              const pMid = gLo + (r + 0.5) * activeStep;
+              if (pMid >= bodyLo && pMid <= bodyHi) w += 1.0;
+              if (r === rClose) w += 1.0;
+            }
+            weights.push(w);
+            wSum += w;
+          }
+
+          for (let i = 0; i < weights.length; i++) {
+            const r = rLo + i;
+            atomGrid[c][r] += mass * (weights[i] / wSum);
+            maskGrid[c][r] = 1;
+          }
+
+        }
+      }
+
+            // 3D-ИНТЕГРАЛ СЛОЁВ (накопление реального объёма вдоль времени без вертикального размазывания)
+      const gravGrid = Array.from({ length: nCols }, () => new Float64Array(nRows));
+            const radT = Math.max(1, Math.round(1 + ((gravPct / 100.0) * 10)));
+
+      for (let c = 0; c < nCols; c++) {
+        for (let r = 0; r < nRows; r++) {
+          const baseV = atomGrid[c][r];
+          if (baseV <= 0) continue;
+          let intSum = 0;
+          for (let dt = -radT; dt <= radT; dt++) {
+            const nc = c + dt;
+            if (nc < 0 || nc >= nCols) continue;
+            const neighborV = atomGrid[nc][r];
+            if (neighborV <= 0) continue;
+            const wTime = 1.0 - (Math.abs(dt) / (radT + 1.0));
+            intSum += neighborV * wTime;
+          }
+          gravGrid[c][r] = intSum;
+        }
+      }
+            // 1. Находим пиковую плотность каждого столбца
+      const colPeaks = new Float64Array(nCols);
+      const validPeaks = [];
+      for (let c = 0; c < nCols; c++) {
+        let pk = 0;
+        for (let r = 0; r < nRows; r++) {
+          if (gravGrid[c][r] > pk) pk = gravGrid[c][r];
+        }
+        colPeaks[c] = pk;
+        if (pk > 0) validPeaks.push(pk);
+      }
+
+      // 2. Безопасный старт EMA по медиане первых 18 активных баров
+      const initSlice = validPeaks.slice(0, Math.min(18, validPeaks.length)).sort((a, b) => a - b);
+      let emaBase = initSlice.length > 0 ? initSlice[Math.floor(initSlice.length * 0.5)] : 1;
+      const alpha = 2.0 / (34 + 1);
+      const colCaps = new Float64Array(nCols);
+
+      // 3. Потоковая EMA 34 с защитой от аномальных выбросов (барьер 2.8x)
+      for (let c = 0; c < nCols; c++) {
+        const pk = colPeaks[c];
+        if (pk > 0) {
+          const clamped = Math.min(pk, emaBase * 2.8);
+          emaBase = alpha * clamped + (1.0 - alpha) * emaBase;
+        }
+        colCaps[c] = Math.max(emaBase * 1.85, 1e-9);
+      }
+
+      document.getElementById('hud-cap').textContent = `EMA-34 (${Math.round(colCaps[nCols - 1]).toLocaleString('ru-RU')})`;
+      gridData = { gLo, nRows, nCols, gravGrid, colCaps, activeStep };
+
+
+      if (shouldFit) {
+        fitView();
+      } else {
+        drawHeatmap();
+      }
+    }
+
+        function getTopoColor(norm) {
+      // Плавный 12-ступенчатый градиент высоты (ось Z) от лазурного подножия до красного гребня
+      const t = Math.max(0, Math.min(1, (norm - 0.15) / 0.73));
+      const step = Math.floor(t * 11) / 11;
+      const hue = Math.round(192 * (1 - step));
+      const alpha = (0.24 + step * 0.56).toFixed(2);
+      return `hsla(${hue}, 92%, 52%, ${alpha})`;
+    }
+
+
+    function drawHeatmap() {
+      const rect = chartContainer.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      if (!gridData || tfBars.length === 0) return;
+
+      const seaRatio = Number(document.getElementById('sea-in').value) / 100.0;
+      const { gLo, nRows, nCols, gravGrid, colCaps, activeStep } = gridData;
+      const ts = chart.timeScale();
+      const pocPoints = [];
+      const peakBricks = [];
+
+      // ПРОХОД 1: 5 высотных поясов рельефа (от Лазурного до Ярко-красного)
+      for (let c = 0; c < nCols; c++) {
+        const x0 = ts.timeToCoordinate(tfBars[c].time);
+        if (x0 === null) continue;
+        const x1 = (c + 1 < nCols) ? ts.timeToCoordinate(tfBars[c + 1].time) : (x0 + 10);
+        const colW = Math.max(3, (x1 !== null ? x1 - x0 : 8));
+        const cap = colCaps[c];
+
+                // Собираем все активные этажи выше Уровня моря
+        const activeCells = [];
+        for (let r = 0; r < nRows; r++) {
+          const v = gravGrid[c][r];
+          if (v <= 0) continue;
+          const norm = Math.min(1.0, v / cap);
+          if (norm < seaRatio) continue;
+
+          activeCells.push({ r, v, norm });
+
+          const pTop = gLo + (r + 1) * activeStep;
+          const pBot = gLo + r * activeStep;
+          const yTop = candleSeries.priceToCoordinate(pTop);
+          const yBot = candleSeries.priceToCoordinate(pBot);
+          if (yTop === null || yBot === null) continue;
+
+                 const cellH = Math.max(2.0, yBot - yTop);
+          const cellY = yTop - (cellH - (yBot - yTop)) * 0.5;
+
+          if (norm >= 0.88) {
+            peakBricks.push({ x: x0, y: cellY, w: colW, h: cellH });
+          } else if (!onlyCore) {
+            ctx.fillStyle = getTopoColor(norm);
+            ctx.fillRect(x0, cellY, colW, cellH);
+          }
+        }
+
+        // ВОДОРАЗДЕЛ ПО СЕДЛОВИНАМ + ЦЕНТРОИД ГЛАВНОГО КЛАСТЕРА (POC)
+        if (activeCells.length > 0) {
+          const clusters = [];
+          let curCluster = [activeCells[0]];
+          let curPeak = activeCells[0].v;
+
+          for (let i = 1; i < activeCells.length; i++) {
+            const prev = activeCells[i - 1];
+            const curr = activeCells[i];
+            const isAdjacent = (curr.r === prev.r + 1);
+
+            // Разрезаем массив, если плотность упала в седловину (глубже 25% от пика)
+            const isSaddle = isAdjacent && (prev.v < curPeak * 0.75) && (curr.v > prev.v);
+
+            if (!isAdjacent || isSaddle) {
+              clusters.push(curCluster);
+              curCluster = [curr];
+              curPeak = curr.v;
+            } else {
+              curCluster.push(curr);
+              if (curr.v > curPeak) curPeak = curr.v;
+            }
+          }
+          clusters.push(curCluster);
+
+          // Выбираем кластер с максимальной суммарной массой
+          let bestCluster = clusters[0];
+          let maxMass = 0;
+          for (const cl of clusters) {
+            const mass = cl.reduce((sum, item) => sum + item.v, 0);
+            if (mass > maxMass) {
+              maxMass = mass;
+              bestCluster = cl;
+            }
+          }
+
+          // Считаем взвешенный центр тяжести (Центроид) победившего кластера
+          let weightedPriceSum = 0;
+          let totalWeight = 0;
+          for (const item of bestCluster) {
+            const floorPrice = gLo + (item.r + 0.5) * activeStep;
+            weightedPriceSum += floorPrice * item.v;
+            totalWeight += item.v;
+          }
+
+          const pocPrice = weightedPriceSum / totalWeight;
+          const yPoc = candleSeries.priceToCoordinate(pocPrice);
+          if (yPoc !== null) pocPoints.push({ x: x0 + colW * 0.5, y: yPoc });
+        } else {
+          pocPoints.push(null);
+        }
+
+      }
+
+      // ПРОХОД 2: Бордовые вершины массива поверх склонов
+      for (const b of peakBricks) {
+        ctx.fillStyle = 'rgba(136, 14, 39, 0.92)';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = 'rgba(255, 195, 160, 0.40)';
+        ctx.lineWidth = 0.7;
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+      }
+
+      // ПРОХОД 3: Ярко-белый хребет POC
+      if (showPoc && pocPoints.length > 1) {
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = 1.6;
+        let started = false;
+        for (const pt of pocPoints) {
+          if (!pt) { started = false; continue; }
+          if (!started) { ctx.moveTo(pt.x, pt.y); started = true; }
+          else { ctx.lineTo(pt.x, pt.y); }
+        }
+        ctx.stroke();
+      }
+    }
+    resizeCanvas();
+    runEngine();
+  </script>
+</body>
+</html>
