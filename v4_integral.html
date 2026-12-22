@@ -138,12 +138,30 @@
         <option value="LKOH">LKOH — MOEX Лукойл (Акции)</option>
         <option value="YDEX">YDEX — MOEX Яндекс (Акции)</option>
       </datalist>
+      <select id="watchlist-in" onchange="applyWatchlist(this.value)" title="Список Мой1">
+        <option value="">★ Мой1 (выбрать...)</option>
+        <option value="futures/markets/forts/boards/RFUD|USDRUBF">1. Вечный USD/RUB (USDRUBF)</option>
+        <option value="futures/markets/forts/boards/RFUD|SiH7">2. Фьючерс USD/RUB (SiH7)</option>
+        <option value="currency/markets/selt/boards/CETS|USD000UTSTOM">3. Доллар / Рубль (USD000UTSTOM)</option>
+        <option value="stock/markets/index/boards/SNDX|IMOEX">4. Индекс МосБиржи (IMOEX)</option>
+        <option value="futures/markets/forts/boards/RFUD|MXH7">5. Фьючерс Индекс МосБиржи (MXH7)</option>
+        <option value="stock/markets/index/boards/SNDX|RGBI">6. Индекс ОФЗ (RGBI)</option>
+        <option value="global_247|XAU-USDT-SWAP">7. Gold / Золото (XAUUSDT)</option>
+        <option value="global_247|XAG-USDT-SWAP">8. Silver / Серебро (XAGUSDT)</option>
+        <option value="futures/markets/forts/boards/RFUD|PTH7">9. Фьючерс Платина (PTH7)</option>
+        <option value="futures/markets/forts/boards/RFUD|CEH7">10. Фьючерс Медь (CEH7)</option>
+        <option value="global_247|BTC-USDT-SWAP">11. Биткоин (BTCUSDT)</option>
+        <option value="futures/markets/forts/boards/RFUD|SFH7">12. Фьючерс S&P 500 (SFH7)</option>
+        <option value="futures/markets/forts/boards/RFUD|NAH7">13. Фьючерс Nasdaq-100 (NAH7)</option>
+      </select>
 
       <select id="market-in">
         <option value="global_247">Мировой 24/7 (XAU, XAG, BTC)</option>
         <option value="futures/markets/forts/boards/RFUD">MOEX FORTS (Фьючерсы)</option>
         <option value="stock/markets/shares/boards/TQBR">MOEX Акции (TQBR)</option>
         <option value="currency/markets/selt/boards/CETS">MOEX Валюта (CETS)</option>
+        <option value="stock/markets/index/boards/SNDX">MOEX Индексы (SNDX)</option>
+
       </select>
     </div>
 
@@ -183,7 +201,7 @@
 
     <div class="ctrl-group">
             <button id="unit-btn" class="toggle-btn" onclick="toggleUnit()">Мера: Штуки</button>
-
+      <button id="atom-mode-btn" class="toggle-btn active" onclick="cycleAtomMode()">Атом: Профиль</button>
       <button id="zone-btn" class="toggle-btn active" onclick="toggleZone()">Зона: Вся</button>
       <button id="poc-btn" class="toggle-btn active" onclick="togglePoc()">Хребет POC</button>
       <button class="toggle-btn" onclick="fitView()" title="Вернуть график по центру экрана">Центр</button>
@@ -264,6 +282,29 @@
       const btn = document.getElementById('unit-btn');
       btn.textContent = useMoney ? 'Мера: Деньги' : 'Мера: Штуки';
       btn.classList.toggle('active', useMoney);
+      recomputeAndDraw(false);
+    }
+    function applyWatchlist(val) {
+      if (!val) return;
+      const [mkt, tkr] = val.split('|');
+      document.getElementById('market-in').value = mkt;
+      document.getElementById('ticker-in').value = tkr;
+      runEngine();
+    }
+
+    let atomMode = 'profile'; // 'profile' | 'uniform' | 'point'
+    function cycleAtomMode() {
+      const btn = document.getElementById('atom-mode-btn');
+      if (atomMode === 'profile') {
+        atomMode = 'uniform';
+        btn.textContent = 'Атом: Равномерно';
+      } else if (atomMode === 'uniform') {
+        atomMode = 'point';
+        btn.textContent = 'Атом: Точка';
+      } else {
+        atomMode = 'profile';
+        btn.textContent = 'Атом: Профиль';
+      }
       recomputeAndDraw(false);
     }
 
@@ -494,19 +535,22 @@
           const bodyLo = Math.min(a.open, a.close);
           const bodyHi = Math.max(a.open, a.close);
 
-          if (rLo === rHi) {
-            atomGrid[c][rLo] += mass;
-            maskGrid[c][rLo] = 1;
+                    if (atomMode === 'point' || rLo === rHi) {
+            const targetR = (atomMode === 'point') ? rClose : rLo;
+            atomGrid[c][targetR] += mass;
+            maskGrid[c][targetR] = 1;
             continue;
           }
 
           let wSum = 0;
           const weights = [];
           for (let r = rLo; r <= rHi; r++) {
-            const pMid = gLo + (r + 0.5) * activeStep;
             let w = 1.0;
-            if (pMid >= bodyLo && pMid <= bodyHi) w += 1.0;
-            if (r === rClose) w += 1.0;
+            if (atomMode === 'profile') {
+              const pMid = gLo + (r + 0.5) * activeStep;
+              if (pMid >= bodyLo && pMid <= bodyHi) w += 1.0;
+              if (r === rClose) w += 1.0;
+            }
             weights.push(w);
             wSum += w;
           }
@@ -520,37 +564,26 @@
         }
       }
 
+            // 3D-ИНТЕГРАЛ СЛОЁВ (накопление реального объёма вдоль времени без вертикального размазывания)
       const gravGrid = Array.from({ length: nCols }, () => new Float64Array(nRows));
-      const kGrav = (gravPct / 100.0) * 1.5;
-      const radT = 8, radY = 2;
-      const nonZero = [];
+            const radT = Math.max(1, Math.round(1 + ((gravPct / 100.0) * 10)));
 
       for (let c = 0; c < nCols; c++) {
         for (let r = 0; r < nRows; r++) {
-          if (!maskGrid[c][r]) continue;
-          const w0 = atomGrid[c][r];
-          let pull = 0;
-          if (kGrav > 0) {
-            for (let dt = -radT; dt <= radT; dt++) {
-              const cc = c + dt;
-              if (cc < 0 || cc >= nCols) continue;
-              for (let dy = -radY; dy <= radY; dy++) {
-                const rr = r + dy;
-                if (rr < 0 || rr >= nRows || (dt === 0 && dy === 0)) continue;
-                const wn = atomGrid[cc][rr];
-                if (wn > 0) {
-                  const d = Math.hypot(dt / 4.0, dy / 1.0);
-                  pull += wn / (1.0 + Math.pow(d, 1.5));
-                }
-              }
-            }
+          const baseV = atomGrid[c][r];
+          if (baseV <= 0) continue;
+          let intSum = 0;
+          for (let dt = -radT; dt <= radT; dt++) {
+            const nc = c + dt;
+            if (nc < 0 || nc >= nCols) continue;
+            const neighborV = atomGrid[nc][r];
+            if (neighborV <= 0) continue;
+            const wTime = 1.0 - (Math.abs(dt) / (radT + 1.0));
+            intSum += neighborV * wTime;
           }
-          const val = w0 + kGrav * pull;
-          gravGrid[c][r] = val;
-          if (val > 0) nonZero.push(val);
+          gravGrid[c][r] = intSum;
         }
       }
-
             // 1. Находим пиковую плотность каждого столбца
       const colPeaks = new Float64Array(nCols);
       const validPeaks = [];
@@ -590,13 +623,14 @@
       }
     }
 
-            function getTopoColor(norm) {
-   if (norm < 0.40) return 'rgba(0, 188, 212, 0.30)';   // 1. Лазурный (подножие)
-   if (norm < 0.54) return 'rgba(76, 175, 80, 0.38)';   // 2. Зелёный (нижний склон)
-   if (norm < 0.67) return 'rgba(255, 235, 59, 0.48)';  // 3. Жёлтый (средний пояс)
-   if (norm < 0.78) return 'rgba(255, 152, 0, 0.62)';   // 4. Оранжевый (верхний склон)
-   return 'rgba(239, 83, 80, 0.78)';                    // 5. Ярко-красный (пред-ядро 78-88%)
- }
+        function getTopoColor(norm) {
+      // Плавный 12-ступенчатый градиент высоты (ось Z) от лазурного подножия до красного гребня
+      const t = Math.max(0, Math.min(1, (norm - 0.15) / 0.73));
+      const step = Math.floor(t * 11) / 11;
+      const hue = Math.round(192 * (1 - step));
+      const alpha = (0.24 + step * 0.56).toFixed(2);
+      return `hsla(${hue}, 92%, 52%, ${alpha})`;
+    }
 
 
     function drawHeatmap() {
