@@ -649,7 +649,8 @@
         const x0 = ts.timeToCoordinate(tfBars[c].time);
         if (x0 === null) continue;
         const x1 = (c + 1 < nCols) ? ts.timeToCoordinate(tfBars[c + 1].time) : (x0 + 10);
-        const colW = Math.max(3, (x1 !== null ? x1 - x0 : 8));
+        const colW = Math.max(3, (x1 !== null ? x1 - x0 : 8));         
+        const cellX = x0 - colW * 0.5;
         const cap = colCaps[c];
 
                 // Собираем все активные этажи выше Уровня моря
@@ -672,10 +673,10 @@
           const cellY = yTop - (cellH - (yBot - yTop)) * 0.5;
 
           if (norm >= 0.88) {
-            peakBricks.push({ x: x0, y: cellY, w: colW, h: cellH });
+                     peakBricks.push({ x: cellX, y: cellY, w: colW, h: cellH });
           } else if (!onlyCore) {
             ctx.fillStyle = getTopoColor(norm);
-            ctx.fillRect(x0, cellY, colW, cellH);
+                     ctx.fillRect(cellX, cellY, colW, cellH);
           }
         }
 
@@ -726,7 +727,7 @@
 
           const pocPrice = weightedPriceSum / totalWeight;
           const yPoc = candleSeries.priceToCoordinate(pocPrice);
-          if (yPoc !== null) pocPoints.push({ x: x0 + colW * 0.5, y: yPoc });
+                    if (yPoc !== null) pocPoints.push({ x: x0, y: yPoc });
         } else {
           pocPoints.push(null);
         }
