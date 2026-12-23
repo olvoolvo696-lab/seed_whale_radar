@@ -138,25 +138,30 @@
         <option value="LKOH">LKOH — MOEX Лукойл (Акции)</option>
         <option value="YDEX">YDEX — MOEX Яндекс (Акции)</option>
       </datalist>
-      <select id="watchlist-in" onchange="applyWatchlist(this.value)" title="Список Мой1">
+            <select id="watchlist-in" onchange="applyWatchlist(this.value)" title="Список Мой1">
         <option value="">★ Мой1 (выбрать...)</option>
         <option value="futures/markets/forts/boards/RFUD|USDRUBF">1. Вечный USD/RUB (USDRUBF)</option>
-        <option value="futures/markets/forts/boards/RFUD|SiH7">2. Фьючерс USD/RUB (SiH7)</option>
-        <option value="currency/markets/selt/boards/CETS|USD000UTSTOM">3. Доллар / Рубль (USD000UTSTOM)</option>
-        <option value="stock/markets/index/boards/SNDX|IMOEX">4. Индекс МосБиржи (IMOEX)</option>
-        <option value="futures/markets/forts/boards/RFUD|MXH7">5. Фьючерс Индекс МосБиржи (MXH7)</option>
-        <option value="stock/markets/index/boards/SNDX|RGBI">6. Индекс ОФЗ (RGBI)</option>
-        <option value="global_247|XAUUSDT">7. Gold / Золото (XAUUSDT)</option>
-        <option value="global_247|XAGUSDT">8. Silver / Серебро (XAGUSDT)</option>
-        <option value="futures/markets/forts/boards/RFUD|PTH7">9. Фьючерс Платина (PTH7)</option>
-        <option value="futures/markets/forts/boards/RFUD|CEH7">10. Фьючерс Медь (CEH7)</option>
-        <option value="global_247|BTCUSDT">11. Биткоин (BTCUSDT)</option>
-        <option value="futures/markets/forts/boards/RFUD|SFH7">12. Фьючерс S&P 500 (SFH7)</option>
-        <option value="futures/markets/forts/boards/RFUD|NAH7">13. Фьючерс Nasdaq-100 (NAH7)</option>
+        <option value="futures/markets/forts/boards/RFUD|SiH7">2. Квартальный USD/RUB (SiH7)</option>
+        <option value="futures/markets/forts/boards/RFUD|IMOEXF">3. Вечный Индекс МосБиржи (IMOEXF)</option>
+        <option value="futures/markets/forts/boards/RFUD|MXH7">4. Квартальный Индекс МосБиржи (MXH7)</option>
+        <option value="stock/markets/index/boards/SNDX|RGBI">5. Индекс ОФЗ (RGBI)</option>
+        <option value="global_usd|GC=F">6. Gold / Золото COMEX ($, 20 лет)</option>
+        <option value="global_247|XAUUSDT">7. Gold 24/7 (XAUUSDT, 1m HD)</option>
+        <option value="global_usd|SI=F">8. Silver / Серебро COMEX ($, 20 лет)</option>
+        <option value="global_247|XAGUSDT">9. Silver 24/7 (XAGUSDT, 1m HD)</option>
+        <option value="global_usd|PL=F">10. Platinum / Платина NYMEX ($, 20 лет)</option>
+        <option value="global_usd|HG=F">11. Copper / Медь COMEX ($, 20 лет)</option>
+        <option value="global_247|BTCUSDT">12. Биткоин 24/7 (BTCUSDT, 2020–2026)</option>
+        <option value="global_usd|BTC-USD">13. Биткоин USD (BTC-USD, с 2014 г.)</option>
+        <option value="global_usd|ES=F">14. S&P 500 Фьючерс CME ($, 20 лет)</option>
+        <option value="global_usd|^GSPC">15. S&P 500 Индекс (SPX, 20 лет)</option>
+        <option value="global_usd|NQ=F">16. Nasdaq-100 Фьючерс CME ($, 20 лет)</option>
+        <option value="global_usd|^NDX">17. Nasdaq-100 Индекс (NDX, 20 лет)</option>
       </select>
 
       <select id="market-in">
         <option value="global_247">Мировой 24/7 (XAU, XAG, BTC)</option>
+        <option value="global_usd">Мировой USD (COMEX / CME / NYSE, 20 лет)</option>
         <option value="futures/markets/forts/boards/RFUD">MOEX FORTS (Фьючерсы)</option>
         <option value="stock/markets/shares/boards/TQBR">MOEX Акции (TQBR)</option>
         <option value="currency/markets/selt/boards/CETS">MOEX Валюта (CETS)</option>
@@ -421,7 +426,48 @@
       }
       return chunks.flat();
     }
+    async function fetchWorldUsdCandles(symbol, daysBack) {
+      const sym = encodeURIComponent(symbol.trim());
+      const endSec = Math.floor(Date.now() / 1000);
+      const startSec = endSec - daysBack * 86400;
+      const interval = daysBack <= 60 ? '1h' : '1d';
+      const targetUrl = `https://yahoo.com{sym}?period1=${startSec}&period2=${endSec}&interval=${interval}`;
+      const proxies = [
+        `https://allorigins.win{encodeURIComponent(targetUrl)}`,
+        `https://corsproxy.io{encodeURIComponent(targetUrl)}`
+      ];
 
+      let data = null;
+      for (const pUrl of proxies) {
+        try {
+          const resp = await fetch(pUrl);
+          if (!resp.ok) continue;
+          const json = await resp.json();
+          if (json?.chart?.result?.[0]) {
+            data = json.chart.result[0];
+            break;
+          }
+        } catch (e) {}
+      }
+      if (!data) throw new Error('Мировой сервер USD временно недоступен для ' + symbol);
+
+      const ts = data.timestamp || [];
+      const q = data.indicators?.quote?.[0] || {};
+      const out = [];
+      for (let i = 0; i < ts.length; i++) {
+        const o = q.open?.[i], h = q.high?.[i], l = q.low?.[i], c = q.close?.[i];
+        if (o == null || h == null || l == null || c == null) continue;
+        out.push({
+          time: Number(ts[i]),
+          open: Number(o),
+          high: Number(h),
+          low: Number(l),
+          close: Number(c),
+          volume: Number(q.volume?.[i] || 1)
+        });
+      }
+      return out;
+    }
     function calcNormDailyAtr(dailyBars) {
       if (dailyBars.length < 5) return 0.1;
       const trs = [];
@@ -448,13 +494,16 @@
 
       try {
                let daily = [];
-        if (market === 'global_247') {
+                if (market === 'global_247') {
           daily = await fetchGlobalCandles(ticker, 1440, Math.max(220, days));
-                 const atomInt = days <= 30 ? 1 : (days <= 180 ? 5 : (days <= 365 ? 15 : 1440));
+          const atomInt = days <= 30 ? 1 : (days <= 180 ? 5 : (days <= 365 ? 15 : 1440));
           rawAtoms = (atomInt === 1440) ? daily : await fetchGlobalCandles(ticker, atomInt, days);
+        } else if (market === 'global_usd') {
+          daily = await fetchWorldUsdCandles(ticker, Math.max(220, days));
+          rawAtoms = (days <= 60) ? await fetchWorldUsdCandles(ticker, days) : daily;
         } else {
           daily = await fetchMoexCandles(ticker, market, 24, Math.max(220, days));
-                 const moexInt = days <= 180 ? 1 : (days <= 365 ? 10 : (days <= 1825 ? 60 : 24));
+          const moexInt = days <= 60 ? 1 : (days <= 365 ? 10 : (days <= 1825 ? 60 : 24));
           rawAtoms = (moexInt === 24) ? daily : await fetchMoexCandles(ticker, market, moexInt, days);
         }
 
@@ -623,9 +672,10 @@
       }
     }
 
-        function getTopoColor(norm) {
-      // Плавный 12-ступенчатый градиент высоты (ось Z) от лазурного подножия до красного гребня
-      const t = Math.max(0, Math.min(1, (norm - 0.15) / 0.73));
+            function getTopoColor(norm, k = 3.0) {
+      // Адаптивная лог-шкала цвета: кривизна k подстраивается под локальную медиану m
+      const logNorm = Math.log1p(norm * k) / Math.log1p(k);
+      const t = Math.max(0, Math.min(1, (logNorm - 0.18) / 0.72));
       const step = Math.floor(t * 11) / 11;
       const hue = Math.round(192 * (1 - step));
       const alpha = (0.24 + step * 0.56).toFixed(2);
@@ -643,6 +693,30 @@
       const ts = chart.timeScale();
       const pocPoints = [];
       const peakBricks = [];
+      // Скользящая адаптивная крутизна k (окно 34 бара) для лог-шкалы цвета
+      const colLogK = new Float64Array(nCols);
+      for (let c = 0; c < nCols; c++) {
+        const wStart = Math.max(0, c - 33);
+        const sample = [];
+        for (let wc = wStart; wc <= c; wc++) {
+          const wCap = colCaps[wc];
+          if (wCap <= 0) continue;
+          for (let wr = 0; wr < nRows; wr++) {
+            const wv = gravGrid[wc][wr];
+            if (wv <= 0) continue;
+            const wn = Math.min(1.0, wv / wCap);
+            if (wn >= seaRatio) sample.push(wn);
+          }
+        }
+        if (sample.length >= 5) {
+          sample.sort((a, b) => a - b);
+          const rawM = sample[Math.floor(sample.length * 0.5)];
+          const m = Math.max(0.12, Math.min(0.49, rawM));
+          colLogK[c] = Math.max(0.5, (1.0 - 2.0 * m) / (m * m));
+        } else {
+          colLogK[c] = 3.0;
+        }
+      }
 
       // ПРОХОД 1: 5 высотных поясов рельефа (от Лазурного до Ярко-красного)
       for (let c = 0; c < nCols; c++) {
@@ -675,7 +749,7 @@
           if (norm >= 0.88) {
                      peakBricks.push({ x: cellX, y: cellY, w: colW, h: cellH });
           } else if (!onlyCore) {
-            ctx.fillStyle = getTopoColor(norm);
+                        ctx.fillStyle = getTopoColor(norm, colLogK[c]);
                      ctx.fillRect(cellX, cellY, colW, cellH);
           }
         }
